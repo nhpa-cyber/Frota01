@@ -46,6 +46,13 @@ async function apiRequest<T>(
     if (contentType.includes('application/json')) {
       const data = (await response.json()) as { error?: string };
       if (data?.error) message = data.error;
+    } else if (response.status === 404) {
+      if (!API_BASE) {
+        message =
+          'Servidor da aplicação não encontrado neste endereço. Se estiver abrindo pelo GitHub Pages, lembre-se de que ele hospeda apenas arquivos estáticos — abra o link publicado do app com servidor ou configure a variável VITE_AI_API_URL apontando para o servidor.';
+      } else {
+        message = `Rota da API não encontrada (404) em ${API_BASE}. Verifique o endereço em VITE_AI_API_URL.`;
+      }
     }
     throw new Error(message);
   }

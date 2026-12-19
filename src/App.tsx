@@ -127,23 +127,31 @@ export default function App() {
 
   if (!authStatus) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center px-4 text-center gap-3">
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center px-4 text-center">
         {statusError ? (
-          <>
-            <p className="text-sm font-medium text-red-700">{statusError}</p>
+          <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 space-y-4">
+            <div className="mx-auto h-11 w-11 rounded-xl bg-red-50 text-red-700 flex items-center justify-center">
+              <Fuel className="h-5 w-5" />
+            </div>
+            <div className="space-y-1.5">
+              <h1 className="font-display text-lg font-semibold text-slate-900">
+                Não foi possível conectar ao servidor
+              </h1>
+              <p className="text-sm text-slate-600 leading-relaxed">{statusError}</p>
+            </div>
             <button
               type="button"
               onClick={loadAuthStatus}
-              className="h-10 px-4 rounded-lg bg-slate-900 text-white text-xs font-semibold cursor-pointer"
+              className="h-11 px-5 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors cursor-pointer"
             >
               Tentar novamente
             </button>
-          </>
+          </div>
         ) : (
-          <>
+          <div className="flex flex-col items-center gap-3">
             <Loader2 className="h-6 w-6 animate-spin text-slate-600" />
             <span className="text-sm text-slate-600">Carregando sistema...</span>
-          </>
+          </div>
         )}
       </div>
     );
