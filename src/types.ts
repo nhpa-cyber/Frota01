@@ -26,6 +26,8 @@ export interface AuthStatusResponse {
     manobrista: boolean;
   };
   hasManobristaPassword: boolean;
+  hasAdminPassword?: boolean;
+  staticMode?: boolean;
 }
 
 export interface FuelRecord {

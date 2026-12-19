@@ -75,6 +75,9 @@ export function LoginScreen({
         name: name.trim(),
         password: password.trim(),
       });
+      if (authStatus.staticMode && role === 'admin' && !authStatus.hasAdminPassword) {
+        await onRefreshStatus();
+      }
       onAuthenticated(result.token, result.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível entrar.');
@@ -260,19 +263,36 @@ export function LoginScreen({
                   htmlFor="login-password"
                   className="block text-sm font-medium text-slate-700 mb-1.5"
                 >
-                  {role === 'admin' ? 'Senha de Administrador' : 'Senha de acesso'}
+                  {role === 'admin'
+                    ? authStatus.staticMode && !authStatus.hasAdminPassword
+                      ? 'Crie a senha de Administrador (primeiro acesso)'
+                      : 'Senha de Administrador'
+                    : 'Senha de acesso'}
                 </label>
                 <input
                   id="login-password"
                   type="password"
                   required
-                  autoComplete="current-password"
+                  minLength={
+                    role === 'admin' && authStatus.staticMode && !authStatus.hasAdminPassword
+                      ? 4
+                      : undefined
+                  }
+                  autoComplete={
+                    role === 'admin' && authStatus.staticMode && !authStatus.hasAdminPassword
+                      ? 'new-password'
+                      : 'current-password'
+                  }
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
                     setError('');
                   }}
-                  placeholder="Digite sua senha"
+                  placeholder={
+                    role === 'admin' && authStatus.staticMode && !authStatus.hasAdminPassword
+                      ? 'Mínimo 4 caracteres'
+                      : 'Digite sua senha'
+                  }
                   className="w-full h-11 rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900"
                 />
               </div>
@@ -288,14 +308,20 @@ export function LoginScreen({
                 disabled={submitting}
                 className="w-full h-12 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
               >
-                {submitting ? 'Verificando...' : `Entrar como ${role === 'admin' ? 'Adm' : 'Manobrista'}`}
+                {submitting
+                  ? 'Verificando...'
+                  : role === 'admin' && authStatus.staticMode && !authStatus.hasAdminPassword
+                    ? 'Criar senha e entrar como Adm'
+                    : `Entrar como ${role === 'admin' ? 'Adm' : 'Manobrista'}`}
               </button>
             </form>
           )}
         </div>
 
         <p className="mt-6 text-center text-xs text-slate-500">
-          19 veículos da frota cadastrados · Leitura automática de KM e litragem
+          {authStatus.staticMode
+            ? '19 veículos cadastrados · Modo navegador (dados salvos neste aparelho)'
+            : '19 veículos da frota cadastrados · Leitura automática de KM e litragem'}
         </p>
       </div>
     </div>

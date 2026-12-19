@@ -6,11 +6,38 @@ import type {
   RecordsSummary,
   UserRole,
 } from '../types.ts';
+import {
+  localAddPlate,
+  localAnalyzePhoto,
+  localChangeRolePassword,
+  localCreateRecord,
+  localDeletePlate,
+  localDeleteRecord,
+  localFetchAuthStatus,
+  localFetchPlates,
+  localFetchProtectedPhotoDataUrl,
+  localFetchRecords,
+  localFetchWhatsAppStatus,
+  localLoginWithPassword,
+  localSendReceiptToWhatsApp,
+  localSetSessionToken,
+  localSetupInitialPasswords,
+} from './localBackend.ts';
 
 let authToken: string | null = null;
+let staticMode = false;
+
+function isKnownStaticHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return host.endsWith('.github.io');
+}
 
 export function setAuthToken(token: string | null): void {
   authToken = token;
+  if (staticMode) {
+    localSetSessionToken(token);
+  }
 }
 
 export function getAuthToken(): string | null {
@@ -38,8 +65,7 @@ async function apiRequest<T>(
       const data = (await response.json()) as { error?: string };
       if (data?.error) message = data.error;
     } else if (response.status === 404) {
-      message =
-        'Servidor da aplicação não encontrado neste endereço. Abra o link publicado do app (o GitHub Pages hospeda apenas arquivos estáticos).';
+      message = 'Servidor da aplicação não encontrado neste endereço.';
     }
     throw new Error(message);
   }
@@ -50,14 +76,46 @@ async function apiRequest<T>(
   return undefined as T;
 }
 
-export function fetchAuthStatus(): Promise<AuthStatusResponse> {
-  return apiRequest<AuthStatusResponse>('/api/auth/status');
+export async function fetchAuthStatus(): Promise<AuthStatusResponse> {
+  if (staticMode || isKnownStaticHost()) {
+    staticMode = true;
+    return localFetchAuthStatus();
+  }
+
+  try {
+    const response = await fetch('/api/auth/status');
+    const contentType = response.headers.get('content-type') || '';
+
+    // Automatically activate browser mode when deployed on static hosting without /api
+    if (response.status === 404 || !contentType.includes('application/json')) {
+      staticMode = true;
+      return localFetchAuthStatus();
+    }
+
+    if (!response.ok) {
+      let message = `Erro ${response.status}`;
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (data?.error) message = data.error;
+      throw new Error(message);
+    }
+
+    staticMode = false;
+    return (await response.json()) as AuthStatusResponse;
+  } catch (err) {
+    if (err instanceof TypeError) {
+      // Network failure on static host without API
+      staticMode = true;
+      return localFetchAuthStatus();
+    }
+    throw err;
+  }
 }
 
 export function setupInitialPasswords(payload: {
   adminName: string;
   adminPassword: string;
 }): Promise<{ token: string; user: AuthUser }> {
+  if (staticMode) return localSetupInitialPasswords(payload);
   return apiRequest('/api/auth/setup', {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -69,6 +127,7 @@ export function loginWithPassword(payload: {
   name: string;
   password?: string;
 }): Promise<{ token: string; user: AuthUser }> {
+  if (staticMode) return localLoginWithPassword(payload);
   return apiRequest('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -79,6 +138,7 @@ export function changeRolePassword(payload: {
   targetRole: UserRole;
   newPassword: string;
 }): Promise<{ ok: boolean }> {
+  if (staticMode) return localChangeRolePassword(payload);
   return apiRequest('/api/auth/change-password', {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -89,10 +149,12 @@ export function fetchPlates(): Promise<{
   plates: string[];
   lastKmByPlate: Record<string, number>;
 }> {
+  if (staticMode) return localFetchPlates();
   return apiRequest('/api/plates');
 }
 
 export function addPlate(plate: string): Promise<{ plate: string; plates: string[] }> {
+  if (staticMode) return localAddPlate(plate);
   return apiRequest('/api/plates', {
     method: 'POST',
     body: JSON.stringify({ plate }),
@@ -100,6 +162,7 @@ export function addPlate(plate: string): Promise<{ plate: string; plates: string
 }
 
 export function deletePlate(plate: string): Promise<{ ok: boolean; plates: string[] }> {
+  if (staticMode) return localDeletePlate(plate);
   return apiRequest(`/api/plates/${encodeURIComponent(plate)}`, {
     method: 'DELETE',
   });
@@ -109,6 +172,7 @@ export function analyzePhoto(
   imageDataUrl: string,
   kind: 'odometer' | 'liters'
 ): Promise<{ reading: OcrReading }> {
+  if (staticMode) return localAnalyzePhoto();
   return apiRequest('/api/ocr', {
     method: 'POST',
     body: JSON.stringify({ image: imageDataUrl, kind }),
@@ -119,6 +183,7 @@ export function fetchRecords(): Promise<{
   records: FuelRecord[];
   summary: RecordsSummary;
 }> {
+  if (staticMode) return localFetchRecords();
   return apiRequest('/api/records');
 }
 
@@ -135,6 +200,7 @@ export function createRecord(payload: {
   litersOcr: OcrReading | null;
   observation: string;
 }): Promise<{ record: FuelRecord; summary: RecordsSummary }> {
+  if (staticMode) return localCreateRecord(payload);
   return apiRequest('/api/records', {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -145,6 +211,7 @@ export function deleteRecord(id: string): Promise<{
   ok: boolean;
   summary: RecordsSummary;
 }> {
+  if (staticMode) return localDeleteRecord(id);
   return apiRequest(`/api/records/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
@@ -154,6 +221,7 @@ export async function fetchProtectedPhotoDataUrl(
   recordId: string,
   kind: 'km' | 'liters'
 ): Promise<string | null> {
+  if (staticMode) return localFetchProtectedPhotoDataUrl(recordId, kind);
   const headers = new Headers();
   if (authToken) {
     headers.set('Authorization', `Bearer ${authToken}`);
@@ -178,6 +246,7 @@ export function fetchWhatsAppStatus(): Promise<{
   configured: boolean;
   provider: 'evolution' | 'zapi' | null;
 }> {
+  if (staticMode) return localFetchWhatsAppStatus();
   return apiRequest('/api/whatsapp/status');
 }
 
@@ -185,9 +254,9 @@ export function sendReceiptToWhatsApp(payload: {
   recordId: string;
   imageDataUrl: string;
 }): Promise<{ ok: boolean; provider: 'evolution' | 'zapi' }> {
+  if (staticMode) return localSendReceiptToWhatsApp();
   return apiRequest('/api/whatsapp/send', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
-
