@@ -17,15 +17,6 @@ export function getAuthToken(): string | null {
   return authToken;
 }
 
-const API_BASE = ((import.meta.env.VITE_AI_API_URL as string | undefined) || '')
-  .trim()
-  .replace(/\/+$/, '');
-
-function resolveApiUrl(url: string): string {
-  if (!API_BASE) return url;
-  return `${API_BASE}${url.startsWith('/') ? url : `/${url}`}`;
-}
-
 async function apiRequest<T>(
   url: string,
   options: RequestInit = {}
@@ -38,7 +29,7 @@ async function apiRequest<T>(
     headers.set('Authorization', `Bearer ${authToken}`);
   }
 
-  const response = await fetch(resolveApiUrl(url), { ...options, headers });
+  const response = await fetch(url, { ...options, headers });
   const contentType = response.headers.get('content-type') || '';
 
   if (!response.ok) {
@@ -47,12 +38,8 @@ async function apiRequest<T>(
       const data = (await response.json()) as { error?: string };
       if (data?.error) message = data.error;
     } else if (response.status === 404) {
-      if (!API_BASE) {
-        message =
-          'Servidor da aplicação não encontrado neste endereço. Se estiver abrindo pelo GitHub Pages, lembre-se de que ele hospeda apenas arquivos estáticos — abra o link publicado do app com servidor ou configure a variável VITE_AI_API_URL apontando para o servidor.';
-      } else {
-        message = `Rota da API não encontrada (404) em ${API_BASE}. Verifique o endereço em VITE_AI_API_URL.`;
-      }
+      message =
+        'Servidor da aplicação não encontrado neste endereço. Abra o link publicado do app (o GitHub Pages hospeda apenas arquivos estáticos).';
     }
     throw new Error(message);
   }
@@ -172,7 +159,7 @@ export async function fetchProtectedPhotoDataUrl(
     headers.set('Authorization', `Bearer ${authToken}`);
   }
   const response = await fetch(
-    resolveApiUrl(`/api/records/${encodeURIComponent(recordId)}/photo/${kind}`),
+    `/api/records/${encodeURIComponent(recordId)}/photo/${kind}`,
     { headers }
   );
   if (!response.ok) return null;

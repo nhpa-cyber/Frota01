@@ -36,7 +36,6 @@ jobs:
 
       - name: Build with Vite
         env:
-          VITE_AI_API_URL: ${{ vars.VITE_AI_API_URL }}
           GITHUB_PAGES_BASE: /${{ github.event.repository.name }}/
         run: npm run build
 

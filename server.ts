@@ -576,36 +576,6 @@ app.use((_req, res, next) => {
   next();
 });
 
-// Strict allowlist CORS for separately hosted frontends (never wildcard)
-const allowedOrigins = new Set<string>(
-  (process.env.ALLOWED_ORIGINS || '')
-    .split(',')
-    .map((o) => o.trim().replace(/\/+$/, ''))
-    .filter(Boolean)
-);
-if (process.env.APP_URL) {
-  try {
-    allowedOrigins.add(new URL(process.env.APP_URL).origin);
-  } catch {
-    // ignore malformed APP_URL
-  }
-}
-
-app.use('/api', (req, res, next) => {
-  const origin = req.headers.origin;
-  if (origin && allowedOrigins.has(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
-    if (req.method === 'OPTIONS') {
-      res.status(204).end();
-      return;
-    }
-  }
-  next();
-});
-
 // ---- Auth endpoints ----
 
 app.get('/api/auth/status', (_req, res) => {
